@@ -1,0 +1,144 @@
+1
+00:00:01,446 --> 00:00:01,446
+[Hailey Windham] What is up fraud fighters and welcome to Fraud Forward. This episode is special. It’s not only the first podcast of 2026. It’s also the official relaunch of Fraud Forward. And there’s no better way to kick this off than with a real, honest conversation about where fraud is headed next. To do that, I brought together three absolute forces in this space who live this work every day across fraud, risk, and BSA.
+
+2
+00:00:16,028 --> 00:00:16,028
+[Karen Boyer] You.
+
+3
+00:00:29,954 --> 00:00:29,954
+[Hailey Windham] To break down what we actually saw in 2025 and what financial institutions need to prepare for as fraud accelerates into 2026. No hype, no fear-mongering, just real insights from the front lines. So let’s get into it. Ladies, welcome to the inaugural episode of Fraud Forward. I couldn’t think of a better group to kick this off with. Two of you, Jen and Karen, have joined me before on Banking on Fraudology, but with this being a new chapter and a lot of new listeners joining us, I’d love to reset the room for a moment. Let’s go around and have each of you give a quick intro: who you are, what you focus on day to day, and the lens you bring into the fraud fight. Karen, we’ll start with you.
+
+4
+00:01:18,193 --> 00:01:18,193
+[Karen Boyer] All right, so Karen Boyer — or Boye, depending who you ask. I’m in charge of fraud prevention and detection strategy within the operations teams and some investigations for M&T Bank. I’m also very active in the industry and participate in groups such as the ABA, BPI, FS-ISAC, IAFCI — all the acronyms. All views and opinions are my own and not representative of my employer or any institution I’ve worked for. Asterisks everywhere, legal disclosures, you get it. I’ll try to hold back the fear-mongering, but sometimes it comes out naturally. Happy to be here. Thank you.
+
+5
+00:02:09,280 --> 00:02:09,280
+[Hailey Windham] Absolutely. Jen?
+
+6
+00:02:11,194 --> 00:02:11,194
+[Jen Lamont] I’m Jen Lamont. I work for a credit union in Washington State and have just over 20 years in the industry. I cover everything from BSA compliance to fraud prevention, detection, recovery, complex investigations, identity theft, and everything in between. I fell into this industry and fell in love with it and can’t imagine doing anything else. I’m really happy to be here. Karen mentioned networking groups — we’re part of a lot of them. Some overlap, some I’ve never even heard of, Karen, so I’ll be Googling later. I’m excited to talk about what’s next, or what’s already here, even though avoiding fear-mongering might be hard.
+
+7
+00:02:44,027 --> 00:02:44,027
+[Karen Boyer] Hey.
+
+8
+00:02:56,396 --> 00:02:56,396
+[Hailey Windham] You’re right. And now I want to introduce Angela. This is your first time on Fraud Forward and your first time on the podcast with me. I’m so glad you’re here. Please introduce yourself.
+
+9
+00:03:10,734 --> 00:03:10,734
+[Angela Diaz] Thank you so much for having me. I’m excited as well. My name is Angela Diaz. I have about 15 years in the industry. I started on the merchant side in operations and then moved into financial services, where I’ve worked in operations, first-line risk, financial crimes compliance, BSA, AML, and eventually looped back to fraud. I’m currently in risk management, second line of defense, focused on oversight and monitoring. I primarily focus on external fraud and have experience across credit cards, deposits, and payment systems. I love risk management and partnering with fraud operations leaders, and I’m excited to bring that perspective here.
+
+10
+00:04:09,710 --> 00:04:09,710
+[Hailey Windham] This is exactly how I wanted to start the relaunch — intentional content and powerhouse people with different perspectives: large bank, credit union, and risk. That diversity matters. From my perspective, 2025 wasn’t just more fraud. It was faster, more adaptive, and harder to interrupt. Today isn’t about overwhelming teams. It’s about preparing leaders for what’s already here and what’s coming next. So let’s start simple. If you had to describe 2025 in one word, what would it be and why? Angela, Karen, then Jen.
+
+11
+00:05:11,546 --> 00:05:11,546
+[Angela Diaz] For me, the word is growth. I saw some of the largest dollar losses I’ve ever seen. I also saw growth in evolution. Fraud had felt fairly static for a few years, and in 2025 we saw things we hadn’t seen before and at much larger scale. On the positive side, I’ve also seen industry leaders and communities grow and collaborate more to push innovation. So for me, it’s growth.
+
+12
+00:06:01,328 --> 00:06:01,328
+[Karen Boyer] I’m going to say back to the future. While we’re seeing highly sophisticated fraud driven by technology, we’re also seeing a resurgence of very old-school fraud. Door-to-door scams, contractor fraud, people physically showing up at homes. Customers are being charged enormous amounts for work that never needed to be done or never happened. That surprised me. We’re dealing with advanced fraud and historical fraud at the same time. If I had to choose one word beyond that, it would be insanity.
+
+13
+00:08:06,394 --> 00:08:06,394
+[Jen Lamont] For me, it’s manipulation. The social engineering and human manipulation tactics have gotten significantly better. We’re seeing members of 20 years trusting someone they’ve known online for two months more than their financial institution. Technology is a problem, but the human element is the hardest part. We’re getting better at asking questions, but we’re also being lied to. How do you tell someone, “I think you’re lying to me,” when they’re a long-standing member?
+
+14
+00:09:17,486 --> 00:09:17,486
+[Hailey Windham] It’s easy when they live under your same roof and you can just give them the look. But when it’s a member or a customer, those conversations are really hard. Especially when you know you’re following the exact same pattern. So manipulation is a perfect word for 2025, and it’s a perfect segue into the first prediction I want to talk about.
+
+15
+00:09:42,798 --> 00:09:42,798
+[Hailey Windham] The first prediction is that digital arrest scams become a national security threat. These scams use video-enabled law enforcement impersonation, cross-border coordination, and real-time pressure to terrorize victims into moving money. Jen, from your perspective, what are you seeing and what’s changed?
+
+16
+00:11:08,014 --> 00:11:08,014
+[Jen Lamont] When you break it down, these are government impersonation, law enforcement impersonation, and tech support scams. What’s changed is the level of control. Victims are staying on the phone or video for hours, sometimes all day. Fraudsters are incredibly effective at keeping people engaged. Bitcoin ATMs continue to be a major loss channel. I strongly support regulation, education, or restrictions around them because that’s where most scam losses originate for us.
+
+17
+00:12:54,990 --> 00:12:54,990
+[Hailey Windham] I remember cases years ago where victims were instructed to keep webcams on while packaging cash. At the time, that felt extreme. Now, it’s escalated even further. How do we even combat this as financial institutions?
+
+18
+00:14:03,770 --> 00:14:03,770
+[Angela Diaz] The biggest challenge is that the scam activity happens outside our institutions. By the time it enters our systems, we’re seeing the last stage. Customer education matters, but it hasn’t been enough on its own.
+
+19
+00:15:07,315 --> 00:15:07,315
+[Karen Boyer] What we see is the last 10% of a scam. Everything else happens before we ever touch the transaction. Yet the pressure is on banks to stop it without upstream visibility.
+
+20
+00:17:25,816 --> 00:17:25,816
+[Jen Lamont] We ask good questions and we are being lied to. Fraudsters coach victims on exactly what to say. In most cases, we did everything we could.
+
+21
+00:18:41,816 --> 00:18:41,816
+[Hailey Windham] That’s why this is bigger than fraud. It’s a national security issue.
+
+22
+00:21:32,889 --> 00:21:32,889
+[Hailey Windham] The next prediction is Ghost tap fraud adds $1 billion to card-present losses. Do you think institutions are underestimating card-present fraud because it doesn’t look like what we’re used to?
+
+23
+00:23:11,963 --> 00:23:11,963
+[Karen Boyer] Absolutely. Token fraud has been rising for years, and ghost tap fraud breaks assumptions institutions still rely on. I don’t think the risk is fully understood.
+
+24
+00:25:57,487 --> 00:25:57,487
+[Jen Lamont] Regulations are consumer-centric, and proving these cases is incredibly difficult. This keeps me up at night.
+
+25
+00:35:14,100 --> 00:35:14,100
+[Hailey Windham] Another prediction is self-adapting AI fraud agents that change mid-attack. Angela, are our controls ready?
+
+26
+00:36:16,826 --> 00:36:16,826
+[Angela Diaz] They should be, but they probably aren’t. Too many models focus on patterns instead of anomalies. Talent, budget, and prioritization are major challenges. We also see over-layered models that aren’t maintained.
+
+27
+00:39:25,193 --> 00:39:25,193
+[Karen Boyer] AI agents don’t deal with governance or approvals. That’s what we’re up against.
+
+28
+01:01:49,295 --> 01:01:49,295
+[Hailey Windham] Another prediction is the return of in-person verification. Are branches ready to re-enter fraud prevention?
+
+29
+01:02:55,027 --> 01:02:55,027
+[Karen Boyer] In-person verification has always been a safety net, but branches are not fraud-proof.
+
+30
+01:05:55,579 --> 01:05:55,579
+[Jen Lamont] Requiring in-person presence often causes fraudsters to disappear, but it doesn’t eliminate fraud.
+
+31
+01:08:01,691 --> 01:08:01,691
+[Angela Diaz] We can’t go backwards. In-person has a place, but we must stay forward-thinking.
+
+32
+01:12:17,380 --> 01:12:17,380
+[Angela Diaz] Regulators will expect stronger controls and accountability.
+
+33
+01:13:57,679 --> 01:13:57,679
+[Jen Lamont] We need to focus more on the human impact, not just dollar losses.
+
+34
+01:15:15,510 --> 01:15:15,510
+[Karen Boyer] Sextortion, especially among young people, is underestimated and deeply concerning.
+
+35
+01:20:08,334 --> 01:20:08,334
+[Hailey Windham] Keep talking about it. Have the awkward conversations.
+
+36
+01:22:02,168 --> 01:22:02,168
+[Hailey Windham] Thank you all for helping relaunch Fraud Forward. What will make the difference isn’t chasing every new threat — it’s questioning old assumptions and evolving faster than fraud. Stay vigilant, stay informed, and keep moving fraud forward.
+
