@@ -1,20 +1,62 @@
 #!/usr/bin/env python3
 import re
-import os
-import sys
 from pathlib import Path
+
+TIMESTAMP_PATTERN = r'(?:\d+:\d+:\d+(?:\.\d+)?|\d+:\d+(?:\.\d+)?)'
+SPEAKER_LINE_PATTERN = rf'^([A-Za-z\s]+?) \(({TIMESTAMP_PATTERN})\)$'
 
 def parse_time_to_srt(time_str):
     """Convert time format to SRT format"""
-    # Handle both mm:ss.ms and hh:mm:ss.ms formats
-    match = re.match(r'(?:(\d+):)?(\d+):(\d+)\.(\d+)', time_str)
-    if match:
-        hours = match.group(1) if match.group(1) else "00"
-        minutes = match.group(2)
-        seconds = match.group(3)
-        milliseconds = match.group(4)
-        return f"{hours.zfill(2)}:{minutes.zfill(2)}:{seconds.zfill(2)},{milliseconds.ljust(3, '0')}"
-    return "00:00:00,000"
+    # Handle mm:ss, mm:ss.ms, hh:mm:ss, and hh:mm:ss.ms formats.
+    parts = time_str.split(':')
+
+    if len(parts) == 2:
+        hours = "00"
+        minutes, seconds_part = parts
+    elif len(parts) == 3:
+        hours, minutes, seconds_part = parts
+    else:
+        return "00:00:00,000"
+
+    if '.' in seconds_part:
+        seconds, milliseconds = seconds_part.split('.', 1)
+    else:
+        seconds = seconds_part
+        milliseconds = "000"
+
+    return f"{hours.zfill(2)}:{minutes.zfill(2)}:{seconds.zfill(2)},{milliseconds[:3].ljust(3, '0')}"
+
+def is_speaker_line(line):
+    return re.match(SPEAKER_LINE_PATTERN, line)
+
+def parse_speaker_line(line):
+    return re.match(SPEAKER_LINE_PATTERN, line)
+
+def clean_dialogue_text(dialogue_text, speaker):
+    dialogue_text = ' '.join(dialogue_text).strip()
+    return re.sub(r'^' + re.escape(speaker) + r'\s*', '', dialogue_text)
+
+def next_srt_time(current_time_str):
+    """Create a minimal non-zero end time for the subtitle cue."""
+    hours, minutes, seconds_millis = parse_time_to_srt(current_time_str).split(':')
+    seconds, milliseconds = seconds_millis.split(',')
+
+    total_ms = (
+        int(hours) * 3600 * 1000 +
+        int(minutes) * 60 * 1000 +
+        int(seconds) * 1000 +
+        int(milliseconds) +
+        1000
+    )
+
+    end_hours = total_ms // (3600 * 1000)
+    total_ms %= 3600 * 1000
+    end_minutes = total_ms // (60 * 1000)
+    total_ms %= 60 * 1000
+    end_seconds = total_ms // 1000
+    end_milliseconds = total_ms % 1000
+
+    return f"{end_hours:02}:{end_minutes:02}:{end_seconds:02},{end_milliseconds:03}"
 
 def convert_txt_to_srt(input_file, output_file):
     """Convert transcript txt file to SRT subtitle format"""
@@ -33,8 +75,8 @@ def convert_txt_to_srt(input_file, output_file):
             i += 1
             continue
         
-        # Check for speaker line with timestamp (handles both mm:ss.ms and hh:mm:ss.ms)
-        speaker_match = re.match(r'^([A-Za-z\s]+?) \((\d+:\d+:\d+\.\d+|\d+:\d+\.\d+)\)$', line)
+        # Check for speaker line with timestamp.
+        speaker_match = parse_speaker_line(line)
         if speaker_match:
             speaker = speaker_match.group(1).strip()
             time_str = speaker_match.group(2)
@@ -47,7 +89,7 @@ def convert_txt_to_srt(input_file, output_file):
                 next_line = lines[i].strip()
                 
                 # Stop if we hit a new speaker or separator
-                if (re.match(r'^[A-Za-z\s]+? \((\d+:\d+:\d+\.\d+|\d+:\d+\.\d+)\)$', next_line) or 
+                if (is_speaker_line(next_line) or 
                     next_line.startswith('_____')):
                     break
                     
@@ -60,15 +102,13 @@ def convert_txt_to_srt(input_file, output_file):
                 i += 1
             
             # Join dialogue and clean it up
-            dialogue_text = ' '.join(dialogue_lines).strip()
-            
-            # Remove any remaining speaker names that might be in the dialogue
-            dialogue_text = re.sub(r'^' + re.escape(speaker) + r'\s*', '', dialogue_text)
+            dialogue_text = clean_dialogue_text(dialogue_lines, speaker)
             
             if dialogue_text:
                 srt_entries.append({
                     'number': entry_number,
-                    'time': parse_time_to_srt(time_str),
+                    'start_time': parse_time_to_srt(time_str),
+                    'end_time': next_srt_time(time_str),
                     'speaker': speaker,
                     'text': dialogue_text
                 })
@@ -80,7 +120,7 @@ def convert_txt_to_srt(input_file, output_file):
     with open(output_file, 'w', encoding='utf-8') as f:
         for entry in srt_entries:
             f.write(f"{entry['number']}\n")
-            f.write(f"{entry['time']} --> {entry['time']}\n")
+            f.write(f"{entry['start_time']} --> {entry['end_time']}\n")
             f.write(f"[{entry['speaker']}] {entry['text']}\n\n")
 
 def main():
