@@ -60,7 +60,7 @@ def next_srt_time(current_time_str):
 
 def convert_txt_to_srt(input_file, output_file):
     """Convert transcript txt file to SRT subtitle format"""
-    with open(input_file, 'r', encoding='utf-8') as f:
+    with open(input_file, 'r', encoding='utf-8-sig') as f:
         lines = f.readlines()
     
     srt_entries = []
