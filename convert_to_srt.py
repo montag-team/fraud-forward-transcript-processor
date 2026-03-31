@@ -89,7 +89,7 @@ def convert_txt_to_srt(input_file, output_file):
                 next_line = lines[i].strip()
                 
                 # Stop if we hit a new speaker or separator
-                if (is_speaker_line(next_line) or 
+                if (is_speaker_line(next_line) or
                     next_line.startswith('_____')):
                     break
                     
