@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 TIMESTAMP_PATTERN = r'(?:\d+:\d+:\d+(?:\.\d+)?|\d+:\d+(?:\.\d+)?)'
-SPEAKER_LINE_PATTERN = rf'^([A-Za-z\s]+?) \(({TIMESTAMP_PATTERN})\)$'
+SPEAKER_LINE_PATTERN = rf'^([A-Za-z\s]+?) \(({TIMESTAMP_PATTERN})\)\s*(.*?)$'
 
 def parse_time_to_srt(time_str):
     """Convert time format to SRT format"""
@@ -80,10 +80,13 @@ def convert_txt_to_srt(input_file, output_file):
         if speaker_match:
             speaker = speaker_match.group(1).strip()
             time_str = speaker_match.group(2)
-            
+            inline_text = speaker_match.group(3).strip()
+
             # Collect dialogue until next speaker, separator, or end
             i += 1
             dialogue_lines = []
+            if inline_text:
+                dialogue_lines.append(inline_text)
             
             while i < len(lines):
                 next_line = lines[i].strip()
