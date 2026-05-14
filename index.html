@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transcript to SRT Converter</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f5f5f5;
+      color: #1a1a1a;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 48px 16px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    header h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    header p {
+      margin-top: 8px;
+      color: #555;
+      font-size: 0.95rem;
+    }
+
+    main {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* Drop zone */
+    .drop-zone {
+      border: 2px dashed #ccc;
+      border-radius: 12px;
+      background: #fff;
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.drag-over {
+      border-color: #3b82f6;
+      background: #eff6ff;
+    }
+
+    .drop-zone input[type="file"] {
+      display: none;
+    }
+
+    .drop-zone-icon {
+      font-size: 2.5rem;
+      margin-bottom: 12px;
+    }
+
+    .drop-zone p {
+      font-size: 0.95rem;
+      color: #555;
+    }
+
+    .drop-zone strong {
+      color: #3b82f6;
+      cursor: pointer;
+    }
+
+    .drop-zone .file-name {
+      margin-top: 12px;
+      font-size: 0.875rem;
+      color: #1a1a1a;
+      font-weight: 500;
+    }
+
+    /* Error */
+    .error-box {
+      background: #fef2f2;
+      border: 1px solid #fca5a5;
+      border-radius: 8px;
+      padding: 12px 16px;
+      color: #b91c1c;
+      font-size: 0.9rem;
+      display: none;
+    }
+
+    /* Result section */
+    .result-section {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .result-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .result-header h2 {
+      font-size: 1rem;
+      font-weight: 600;
+    }
+
+    .result-meta {
+      font-size: 0.8rem;
+      color: #777;
+    }
+
+    .btn-download {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #3b82f6;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+
+    .btn-download:hover {
+      background: #2563eb;
+    }
+
+    .srt-preview {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 20px;
+      font-family: "Menlo", "Consolas", "Courier New", monospace;
+      font-size: 0.8rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 520px;
+      overflow-y: auto;
+      color: #1a1a1a;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Transcript to SRT Converter</h1>
+    <p>Upload a Fraud Forward transcript (.txt) to generate an .srt subtitle file.</p>
+  </header>
+
+  <main>
+    <label class="drop-zone" id="dropZone">
+      <input type="file" id="fileInput" accept=".txt" />
+      <div class="drop-zone-icon">📄</div>
+      <p>Drag &amp; drop a <strong>.txt</strong> file here, or <strong>browse</strong></p>
+      <div class="file-name" id="fileName"></div>
+    </label>
+
+    <div class="error-box" id="errorBox"></div>
+
+    <div class="result-section" id="resultSection">
+      <div class="result-header">
+        <div>
+          <h2 id="resultTitle">output.srt</h2>
+          <div class="result-meta" id="resultMeta"></div>
+        </div>
+        <a class="btn-download" id="downloadBtn" download>
+          &#8595; Download .srt
+        </a>
+      </div>
+      <pre class="srt-preview" id="srtPreview"></pre>
+    </div>
+  </main>
+
+  <script>
+    const TIMESTAMP_PATTERN = String.raw`(?:\d+:\d+:\d+(?:\.\d+)?|\d+:\d+(?:\.\d+)?)`;
+    const SPEAKER_LINE_RE = new RegExp(
+      String.raw`^([A-Za-z\s]+?) \((${TIMESTAMP_PATTERN})\)\s*(.*?)$`
+    );
+
+    function parseTimeToSrt(timeStr) {
+      const parts = timeStr.split(':');
+      let hours, minutes, secondsPart;
+
+      if (parts.length === 2) {
+        hours = '00';
+        [minutes, secondsPart] = parts;
+      } else if (parts.length === 3) {
+        [hours, minutes, secondsPart] = parts;
+      } else {
+        return '00:00:00,000';
+      }
+
+      let seconds, milliseconds;
+      if (secondsPart.includes('.')) {
+        [seconds, milliseconds] = secondsPart.split('.', 2);
+      } else {
+        seconds = secondsPart;
+        milliseconds = '000';
+      }
+
+      milliseconds = milliseconds.slice(0, 3).padEnd(3, '0');
+      return `${hours.padStart(2,'0')}:${minutes.padStart(2,'0')}:${seconds.padStart(2,'0')},${milliseconds}`;
+    }
+
+    function nextSrtTime(currentTimeStr) {
+      const srt = parseTimeToSrt(currentTimeStr);
+      const [h, m, sm] = srt.split(':');
+      const [s, ms] = sm.split(',');
+      let totalMs =
+        parseInt(h) * 3600000 +
+        parseInt(m) * 60000 +
+        parseInt(s) * 1000 +
+        parseInt(ms) +
+        1000;
+
+      const endH = Math.floor(totalMs / 3600000); totalMs %= 3600000;
+      const endM = Math.floor(totalMs / 60000);   totalMs %= 60000;
+      const endS = Math.floor(totalMs / 1000);
+      const endMs = totalMs % 1000;
+
+      return `${String(endH).padStart(2,'0')}:${String(endM).padStart(2,'0')}:${String(endS).padStart(2,'0')},${String(endMs).padStart(3,'0')}`;
+    }
+
+    function isSpeakerLine(line) {
+      return SPEAKER_LINE_RE.test(line);
+    }
+
+    function parseSpeakerLine(line) {
+      return line.match(SPEAKER_LINE_RE);
+    }
+
+    function cleanDialogueText(dialogueLines, speaker) {
+      let text = dialogueLines.join(' ').trim();
+      text = text.replace(new RegExp('^' + speaker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*'), '');
+      return text;
+    }
+
+    function convertTxtToSrt(content) {
+      const lines = content.split(/\r?\n/);
+      const srtEntries = [];
+      let entryNumber = 1;
+      let i = 0;
+
+      while (i < lines.length) {
+        const line = lines[i].trim();
+
+        // Skip empty lines, separators, line numbers, and headers
+        if (!line || line.startsWith('_____') || /^\d+\|/.test(line) || line.startsWith('Fraud Forward')) {
+          i++;
+          continue;
+        }
+
+        const speakerMatch = parseSpeakerLine(line);
+        if (speakerMatch) {
+          const speaker = speakerMatch[1].trim();
+          const timeStr = speakerMatch[2];
+          const inlineText = speakerMatch[3].trim();
+
+          i++;
+          const dialogueLines = [];
+          if (inlineText) dialogueLines.push(inlineText);
+
+          while (i < lines.length) {
+            const nextLine = lines[i].trim();
+
+            if (isSpeakerLine(nextLine) || nextLine.startsWith('_____')) break;
+            if (!nextLine || /^\d+\|/.test(nextLine)) { i++; continue; }
+
+            dialogueLines.push(nextLine);
+            i++;
+          }
+
+          const dialogueText = cleanDialogueText(dialogueLines, speaker);
+
+          if (dialogueText) {
+            srtEntries.push({
+              number: entryNumber++,
+              startTime: parseTimeToSrt(timeStr),
+              endTime: nextSrtTime(timeStr),
+              speaker,
+              text: dialogueText,
+            });
+          }
+        } else {
+          i++;
+        }
+      }
+
+      return srtEntries
+        .map(e => `${e.number}\n${e.startTime} --> ${e.endTime}\n[${e.speaker}] ${e.text}\n`)
+        .join('\n');
+    }
+
+    // UI wiring
+    const dropZone   = document.getElementById('dropZone');
+    const fileInput  = document.getElementById('fileInput');
+    const fileNameEl = document.getElementById('fileName');
+    const errorBox   = document.getElementById('errorBox');
+    const resultSection = document.getElementById('resultSection');
+    const resultTitle   = document.getElementById('resultTitle');
+    const resultMeta    = document.getElementById('resultMeta');
+    const srtPreview    = document.getElementById('srtPreview');
+    const downloadBtn   = document.getElementById('downloadBtn');
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = 'block';
+      resultSection.style.display = 'none';
+    }
+
+    function hideError() {
+      errorBox.style.display = 'none';
+    }
+
+    function processFile(file) {
+      hideError();
+
+      if (!file || !file.name.endsWith('.txt')) {
+        showError('Please upload a .txt file.');
+        return;
+      }
+
+      fileNameEl.textContent = file.name;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const srtContent = convertTxtToSrt(e.target.result);
+
+          if (!srtContent.trim()) {
+            showError('No subtitle entries were found in this file. Make sure it uses the expected transcript format.');
+            return;
+          }
+
+          const outputName = file.name.replace(/\.txt$/i, '.srt');
+          const blob = new Blob([srtContent], { type: 'text/plain' });
+          const url = URL.createObjectURL(blob);
+
+          resultTitle.textContent = outputName;
+          const entryCount = (srtContent.match(/^\d+$/gm) || []).length;
+          resultMeta.textContent = `${entryCount} subtitle entries`;
+          srtPreview.textContent = srtContent;
+          downloadBtn.href = url;
+          downloadBtn.download = outputName;
+          resultSection.style.display = 'flex';
+          resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } catch (err) {
+          showError('Conversion failed: ' + err.message);
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files[0]) processFile(fileInput.files[0]);
+    });
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('drag-over');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('drag-over');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('drag-over');
+      const file = e.dataTransfer.files[0];
+      processFile(file);
+    });
+  </script>
+</body>
+</html>
