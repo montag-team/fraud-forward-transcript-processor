@@ -3,7 +3,14 @@ import re
 from pathlib import Path
 
 TIMESTAMP_PATTERN = r'(?:\d+:\d+:\d+(?:\.\d+)?|\d+:\d+(?:\.\d+)?)'
-SPEAKER_LINE_PATTERN = rf'^([A-Za-z\s]+?) \(({TIMESTAMP_PATTERN})\)\s*(.*?)$'
+SPEAKER_LINE_PATTERN = rf'^([A-Za-z\s]+?) \(({TIMESTAMP_PATTERN})\):?\s*(.*?)$'
+SEMICOLON_TIMESTAMP_LINE = r'^(\d{2};\d{2};\d{2};\d{2})\s*-\s*(\d{2};\d{2};\d{2};\d{2})$'
+
+def parse_semicolon_time_to_srt(time_str):
+    """Convert semicolon-separated timecode (hh;mm;ss;ff) to SRT format (hh:mm:ss,mmm)"""
+    hours, minutes, seconds, frames = time_str.split(';')
+    milliseconds = round(int(frames) * 1000 / 30)
+    return f"{hours}:{minutes}:{seconds},{milliseconds:03d}"
 
 def parse_time_to_srt(time_str):
     """Convert time format to SRT format"""
@@ -69,12 +76,39 @@ def convert_txt_to_srt(input_file, output_file):
     
     while i < len(lines):
         line = lines[i].strip()
-        
+
         # Skip empty lines, separators, line numbers, and headers
         if not line or line.startswith('_____') or re.match(r'^\d+\|', line) or line.startswith('Fraud Forward'):
             i += 1
             continue
-        
+
+        # Check for semicolon timestamp line (e.g. "00;00;05;08 - 00;00;07;13")
+        semicolon_match = re.match(SEMICOLON_TIMESTAMP_LINE, line)
+        if semicolon_match:
+            start_time = parse_semicolon_time_to_srt(semicolon_match.group(1))
+            end_time = parse_semicolon_time_to_srt(semicolon_match.group(2))
+
+            i += 1
+            dialogue_lines = []
+            while i < len(lines):
+                next_line = lines[i].strip()
+                if not next_line or re.match(SEMICOLON_TIMESTAMP_LINE, next_line):
+                    break
+                dialogue_lines.append(next_line)
+                i += 1
+
+            dialogue_text = ' '.join(dialogue_lines).strip()
+            if dialogue_text:
+                srt_entries.append({
+                    'number': entry_number,
+                    'start_time': start_time,
+                    'end_time': end_time,
+                    'speaker': None,
+                    'text': dialogue_text
+                })
+                entry_number += 1
+            continue
+
         # Check for speaker line with timestamp.
         speaker_match = parse_speaker_line(line)
         if speaker_match:
@@ -87,26 +121,26 @@ def convert_txt_to_srt(input_file, output_file):
             dialogue_lines = []
             if inline_text:
                 dialogue_lines.append(inline_text)
-            
+
             while i < len(lines):
                 next_line = lines[i].strip()
-                
+
                 # Stop if we hit a new speaker or separator
                 if (is_speaker_line(next_line) or
                     next_line.startswith('_____')):
                     break
-                    
+
                 # Skip line numbers and empty lines
                 if not next_line or re.match(r'^\d+\|', next_line):
                     i += 1
                     continue
-                
+
                 dialogue_lines.append(next_line)
                 i += 1
-            
+
             # Join dialogue and clean it up
             dialogue_text = clean_dialogue_text(dialogue_lines, speaker)
-            
+
             if dialogue_text:
                 srt_entries.append({
                     'number': entry_number,
@@ -124,7 +158,10 @@ def convert_txt_to_srt(input_file, output_file):
         for entry in srt_entries:
             f.write(f"{entry['number']}\n")
             f.write(f"{entry['start_time']} --> {entry['end_time']}\n")
-            f.write(f"[{entry['speaker']}] {entry['text']}\n\n")
+            if entry['speaker']:
+                f.write(f"[{entry['speaker']}] {entry['text']}\n\n")
+            else:
+                f.write(f"{entry['text']}\n\n")
 
 def main():
     input_dir = Path("input")
