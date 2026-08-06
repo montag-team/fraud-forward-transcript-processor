@@ -190,8 +190,12 @@
 
   <script>
     const TIMESTAMP_PATTERN = String.raw`(?:\d+:\d+:\d+(?:\.\d+)?|\d+:\d+(?:\.\d+)?)`;
+    // A name token starts with a letter and may contain initials ("G."),
+    // apostrophes ("O'Brien") or hyphens ("Smith-Jones"). Up to 4 tokens.
+    const NAME_TOKEN = String.raw`[A-Za-z][A-Za-z.'’-]*`;
+    const SPEAKER_PATTERN = String.raw`${NAME_TOKEN}(?:\s+${NAME_TOKEN}){0,3}`;
     const SPEAKER_LINE_RE = new RegExp(
-      String.raw`^([A-Za-z\s]+?) \((${TIMESTAMP_PATTERN})\)\s*(.*?)$`
+      String.raw`^(${SPEAKER_PATTERN})[ \t]+\((${TIMESTAMP_PATTERN})\)\s*:?\s*(.*?)$`
     );
 
     function parseTimeToSrt(timeStr) {
