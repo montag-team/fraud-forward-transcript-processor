@@ -197,6 +197,13 @@
     const SPEAKER_LINE_RE = new RegExp(
       String.raw`^(${SPEAKER_PATTERN})[ \t]+\((${TIMESTAMP_PATTERN})\)\s*:?\s*(.*?)$`
     );
+    const SEMICOLON_TIMESTAMP_RE = /^(\d{2};\d{2};\d{2};\d{2})\s*-\s*(\d{2};\d{2};\d{2};\d{2})/;
+
+    function parseSemicolonTimeToSrt(timeStr) {
+      const [hours, minutes, seconds, frames] = timeStr.split(';');
+      const milliseconds = Math.round(parseInt(frames) * 1000 / 30);
+      return `${hours}:${minutes}:${seconds},${String(milliseconds).padStart(3, '0')}`;
+    }
 
     function parseTimeToSrt(timeStr) {
       const parts = timeStr.split(':');
@@ -271,6 +278,32 @@
           continue;
         }
 
+        // Check for semicolon timestamp line (e.g. "00;00;05;08 - 00;00;07;13")
+        const semicolonMatch = line.match(SEMICOLON_TIMESTAMP_RE);
+        if (semicolonMatch) {
+          const startTime = parseSemicolonTimeToSrt(semicolonMatch[1]);
+          const endTime = parseSemicolonTimeToSrt(semicolonMatch[2]);
+          i++;
+          const dialogueLines = [];
+          while (i < lines.length) {
+            const nextLine = lines[i].trim();
+            if (!nextLine || SEMICOLON_TIMESTAMP_RE.test(nextLine)) break;
+            dialogueLines.push(nextLine);
+            i++;
+          }
+          const dialogueText = dialogueLines.join(' ').trim();
+          if (dialogueText) {
+            srtEntries.push({
+              number: entryNumber++,
+              startTime,
+              endTime,
+              speaker: null,
+              text: dialogueText,
+            });
+          }
+          continue;
+        }
+
         const speakerMatch = parseSpeakerLine(line);
         if (speakerMatch) {
           const speaker = speakerMatch[1].trim();
@@ -308,7 +341,10 @@
       }
 
       return srtEntries
-        .map(e => `${e.number}\n${e.startTime} --> ${e.endTime}\n[${e.speaker}] ${e.text}\n`)
+        .map(e => {
+          const textLine = e.speaker ? `[${e.speaker}] ${e.text}` : e.text;
+          return `${e.number}\n${e.startTime} --> ${e.endTime}\n${textLine}\n`;
+        })
         .join('\n');
     }
 
