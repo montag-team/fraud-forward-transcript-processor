@@ -12,6 +12,19 @@ Open `index.html` in any browser — no install or server needed.
 
 ## Input format
 
+The converter understands the one-line-per-turn transcripts, where a speaker
+line can be followed by any number of continuation lines belonging to the same
+speaker:
+
+```
+Jaanus Uudmäe (0:00): I think the fraud rate was like 5% of the overall revenue.
+Chen Zamir (0:05): Wow.
+Jaanus Uudmäe (0:06): You have somebody, you know, the CEO's friend gets blocked...
+Processers always manage to surprise you and come up with something different.
+```
+
+It also handles the older block format:
+
 ```
 Line number| Header
 Speaker Name (mm:ss.ms) or Speaker Name (hh:mm:ss.ms)
@@ -23,21 +36,36 @@ More dialogue text
 ________________
 ```
 
+and semicolon timestamps:
+
+```
+00;00;05;08 - 00;00;07;13
+Dialogue text here
+```
+
 ## Output format
+
+Each speaker turn is split into subtitle-sized cues (at most two lines per cue,
+about 15 characters per second of reading time) and spread across the gap until
+the next speaker's timestamp:
 
 ```
 1
-00:00:01,446 --> 00:00:02,446
-[Speaker Name] Dialogue text here
+00:00:00,000 --> 00:00:03,867
+[Jaanus Uudmäe] I think the fraud rate was
+like 5% of the overall revenue.
 
 2
-00:00:16,028 --> 00:00:17,028
-[Speaker Name] More dialogue text
+00:00:05,000 --> 00:00:06,000
+[Chen Zamir] Wow.
 ```
 
 ## Features
 
-- Handles both `mm:ss.ms` and `hh:mm:ss.ms` timestamp formats
+- Handles both `mm:ss.ms` and `hh:mm:ss.ms` timestamp formats, plus `mm:ss`
 - Automatically converts timestamps to SRT format (`hh:mm:ss,ms`)
-- Includes speaker names in square brackets before each dialogue line
+- Recognizes accented and bracketed speaker names (`Jaanus Uudmäe`, `[Ad Break`)
+- Ignores a UTF-8 BOM so the first speaker line is not dropped
+- Splits long turns into readable cues instead of one giant entry
+- Includes speaker names in square brackets before each cue
 - Removes line numbers, separators, and other formatting artifacts

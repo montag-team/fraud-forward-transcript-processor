@@ -191,160 +191,331 @@
   <script>
     const TIMESTAMP_PATTERN = String.raw`(?:\d+:\d+:\d+(?:\.\d+)?|\d+:\d+(?:\.\d+)?)`;
     // A name token starts with a letter and may contain initials ("G."),
-    // apostrophes ("O'Brien") or hyphens ("Smith-Jones"). Up to 4 tokens.
-    const NAME_TOKEN = String.raw`[A-Za-z][A-Za-z.'’-]*`;
+    // apostrophes ("O'Brien"), hyphens ("Smith-Jones") or diacritics
+    // ("Uudmäe"). Up to 4 tokens. Unicode-aware so accented names match.
+    const NAME_TOKEN = String.raw`[\p{L}\p{M}][\p{L}\p{M}.'’-]*`;
     const SPEAKER_PATTERN = String.raw`${NAME_TOKEN}(?:\s+${NAME_TOKEN}){0,3}`;
+    // Speaker names may be wrapped in brackets ("[Ad Break (28:31):"), and the
+    // timestamp may be followed by a closing bracket before the colon.
     const SPEAKER_LINE_RE = new RegExp(
-      String.raw`^(${SPEAKER_PATTERN})[ \t]+\((${TIMESTAMP_PATTERN})\)\s*:?\s*(.*?)$`
+      String.raw`^\s*\[?\s*(${SPEAKER_PATTERN})\s*\]?\s*\((${TIMESTAMP_PATTERN})\)\s*\]?\s*:?\s*(.*?)$`,
+      'u'
     );
     const SEMICOLON_TIMESTAMP_RE = /^(\d{2};\d{2};\d{2};\d{2})\s*-\s*(\d{2};\d{2};\d{2};\d{2})/;
 
-    function parseSemicolonTimeToSrt(timeStr) {
-      const [hours, minutes, seconds, frames] = timeStr.split(';');
-      const milliseconds = Math.round(parseInt(frames) * 1000 / 30);
-      return `${hours}:${minutes}:${seconds},${String(milliseconds).padStart(3, '0')}`;
+    // Subtitle layout and timing. Aim for at most two 42-character lines per
+    // cue and ~15 characters per second of reading time.
+    const MAX_CUE_CHARS = 84;
+    const MAX_LINE_CHARS = 42;
+    const MS_PER_CHAR = 1000 / 15;
+    const MIN_CUE_MS = 1000;
+
+    function parseTimeToMs(timeStr) {
+      const parts = timeStr.trim().split(':');
+      if (parts.length < 2 || parts.length > 3) return 0;
+
+      const secondsPart = parts.pop();
+      const minutesPart = parts.pop();
+      const hoursPart = parts.pop() || '0';
+
+      const [seconds, fraction = ''] = secondsPart.split('.');
+      const milliseconds = parseInt(fraction.padEnd(3, '0').slice(0, 3), 10) || 0;
+
+      return (
+        (parseInt(hoursPart, 10) || 0) * 3600000 +
+        (parseInt(minutesPart, 10) || 0) * 60000 +
+        (parseInt(seconds, 10) || 0) * 1000 +
+        milliseconds
+      );
     }
 
-    function parseTimeToSrt(timeStr) {
-      const parts = timeStr.split(':');
-      let hours, minutes, secondsPart;
-
-      if (parts.length === 2) {
-        hours = '00';
-        [minutes, secondsPart] = parts;
-      } else if (parts.length === 3) {
-        [hours, minutes, secondsPart] = parts;
-      } else {
-        return '00:00:00,000';
-      }
-
-      let seconds, milliseconds;
-      if (secondsPart.includes('.')) {
-        [seconds, milliseconds] = secondsPart.split('.', 2);
-      } else {
-        seconds = secondsPart;
-        milliseconds = '000';
-      }
-
-      milliseconds = milliseconds.slice(0, 3).padEnd(3, '0');
-      return `${hours.padStart(2,'0')}:${minutes.padStart(2,'0')}:${seconds.padStart(2,'0')},${milliseconds}`;
+    function parseSemicolonTimeToMs(timeStr) {
+      const [hours, minutes, seconds, frames] = timeStr.split(';').map(Number);
+      return (
+        hours * 3600000 +
+        minutes * 60000 +
+        seconds * 1000 +
+        Math.round((frames * 1000) / 30)
+      );
     }
 
-    function nextSrtTime(currentTimeStr) {
-      const srt = parseTimeToSrt(currentTimeStr);
-      const [h, m, sm] = srt.split(':');
-      const [s, ms] = sm.split(',');
-      let totalMs =
-        parseInt(h) * 3600000 +
-        parseInt(m) * 60000 +
-        parseInt(s) * 1000 +
-        parseInt(ms) +
-        1000;
-
-      const endH = Math.floor(totalMs / 3600000); totalMs %= 3600000;
-      const endM = Math.floor(totalMs / 60000);   totalMs %= 60000;
-      const endS = Math.floor(totalMs / 1000);
-      const endMs = totalMs % 1000;
-
-      return `${String(endH).padStart(2,'0')}:${String(endM).padStart(2,'0')}:${String(endS).padStart(2,'0')},${String(endMs).padStart(3,'0')}`;
+    function msToSrt(ms) {
+      const clamped = Math.max(0, Math.round(ms));
+      const hours = Math.floor(clamped / 3600000);
+      const minutes = Math.floor((clamped % 3600000) / 60000);
+      const seconds = Math.floor((clamped % 60000) / 1000);
+      const milliseconds = clamped % 1000;
+      return (
+        `${String(hours).padStart(2, '0')}:` +
+        `${String(minutes).padStart(2, '0')}:` +
+        `${String(seconds).padStart(2, '0')},` +
+        `${String(milliseconds).padStart(3, '0')}`
+      );
     }
 
-    function isSpeakerLine(line) {
-      return SPEAKER_LINE_RE.test(line);
+    function isNoiseLine(line) {
+      return (
+        !line ||
+        line.startsWith('_____') ||
+        /^\d+\|/.test(line) ||
+        line.startsWith('Fraud Forward')
+      );
     }
 
-    function parseSpeakerLine(line) {
-      return line.match(SPEAKER_LINE_RE);
+    function cleanLine(line) {
+      return line.replace(/\uFEFF/g, '').trim();
     }
 
-    function cleanDialogueText(dialogueLines, speaker) {
-      let text = dialogueLines.join(' ').trim();
-      text = text.replace(new RegExp('^' + speaker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*'), '');
-      return text;
-    }
-
-    function convertTxtToSrt(content) {
-      const lines = content.split(/\r?\n/);
-      const srtEntries = [];
-      let entryNumber = 1;
+    // Turns each transcript block into { speaker, startMs, endMs, text }.
+    function parseTurns(content) {
+      // Strip the BOM; otherwise the very first speaker line fails to match.
+      const lines = content.replace(/^\uFEFF/, '').split(/\r?\n/);
+      const turns = [];
       let i = 0;
 
       while (i < lines.length) {
-        const line = lines[i].trim();
+        const line = cleanLine(lines[i]);
 
-        // Skip empty lines, separators, line numbers, and headers
-        if (!line || line.startsWith('_____') || /^\d+\|/.test(line) || line.startsWith('Fraud Forward')) {
+        if (isNoiseLine(line)) {
           i++;
           continue;
         }
 
-        // Check for semicolon timestamp line (e.g. "00;00;05;08 - 00;00;07;13")
+        // Semicolon timestamp block (e.g. "00;00;05;08 - 00;00;07;13").
         const semicolonMatch = line.match(SEMICOLON_TIMESTAMP_RE);
         if (semicolonMatch) {
-          const startTime = parseSemicolonTimeToSrt(semicolonMatch[1]);
-          const endTime = parseSemicolonTimeToSrt(semicolonMatch[2]);
           i++;
-          const dialogueLines = [];
+          const parts = [];
           while (i < lines.length) {
-            const nextLine = lines[i].trim();
+            const nextLine = cleanLine(lines[i]);
             if (!nextLine || SEMICOLON_TIMESTAMP_RE.test(nextLine)) break;
-            dialogueLines.push(nextLine);
+            parts.push(nextLine);
             i++;
           }
-          const dialogueText = dialogueLines.join(' ').trim();
-          if (dialogueText) {
-            srtEntries.push({
-              number: entryNumber++,
-              startTime,
-              endTime,
+          const text = parts.join(' ').replace(/\s+/g, ' ').trim();
+          if (text) {
+            turns.push({
               speaker: null,
-              text: dialogueText,
+              startMs: parseSemicolonTimeToMs(semicolonMatch[1]),
+              endMs: parseSemicolonTimeToMs(semicolonMatch[2]),
+              text,
             });
           }
           continue;
         }
 
-        const speakerMatch = parseSpeakerLine(line);
-        if (speakerMatch) {
-          const speaker = speakerMatch[1].trim();
-          const timeStr = speakerMatch[2];
-          const inlineText = speakerMatch[3].trim();
-
+        const speakerMatch = line.match(SPEAKER_LINE_RE);
+        if (!speakerMatch) {
           i++;
-          const dialogueLines = [];
-          if (inlineText) dialogueLines.push(inlineText);
+          continue;
+        }
 
-          while (i < lines.length) {
-            const nextLine = lines[i].trim();
+        const speaker = speakerMatch[1].replace(/\s+/g, ' ').trim();
+        const startMs = parseTimeToMs(speakerMatch[2]);
+        const inlineText = speakerMatch[3].trim();
+        const bracketed = /^\[/.test(line);
 
-            if (isSpeakerLine(nextLine) || nextLine.startsWith('_____')) break;
-            if (!nextLine || /^\d+\|/.test(nextLine)) { i++; continue; }
+        i++;
+        const parts = [];
+        if (inlineText) parts.push(inlineText);
 
-            dialogueLines.push(nextLine);
+        while (i < lines.length) {
+          const nextLine = cleanLine(lines[i]);
+
+          if (nextLine.startsWith('_____')) break;
+          if (SPEAKER_LINE_RE.test(nextLine)) break;
+
+          if (isNoiseLine(nextLine)) {
             i++;
+            continue;
           }
 
-          const dialogueText = cleanDialogueText(dialogueLines, speaker);
-
-          if (dialogueText) {
-            srtEntries.push({
-              number: entryNumber++,
-              startTime: parseTimeToSrt(timeStr),
-              endTime: nextSrtTime(timeStr),
-              speaker,
-              text: dialogueText,
-            });
-          }
-        } else {
+          parts.push(nextLine);
           i++;
+        }
+
+        let text = parts.join(' ').replace(/\s+/g, ' ').trim();
+
+        // Bracketed speaker labels (e.g. "[Ad Break ...:") are often closed at
+        // the end of the block; drop that artifact.
+        if (bracketed) text = text.replace(/\s*\]$/, '').trim();
+
+        // Some transcripts repeat the speaker name at the start of the text.
+        const namePrefix = new RegExp(
+          '^' + speaker.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s+'
+        );
+        text = text.replace(namePrefix, '').trim();
+
+        if (text) {
+          turns.push({ speaker, startMs, endMs: null, text });
         }
       }
 
-      return srtEntries
-        .map(e => {
-          const textLine = e.speaker ? `[${e.speaker}] ${e.text}` : e.text;
-          return `${e.number}\n${e.startTime} --> ${e.endTime}\n${textLine}\n`;
-        })
+      return turns;
+    }
+
+    // Break one over-long sentence into evenly sized, word-aligned pieces.
+    function splitEvenly(text, maxChars) {
+      const partCount = Math.max(1, Math.ceil(text.length / maxChars));
+      if (partCount === 1) return [text];
+
+      const words = text.split(/\s+/).filter(Boolean);
+      const parts = [];
+      let start = 0;
+
+      for (let p = 0; p < partCount - 1; p++) {
+        const remainingChars = words.slice(start).join(' ').length;
+        const partsLeft = partCount - p;
+        const target = remainingChars / partsLeft;
+        const keepForRest = partsLeft - 1;
+
+        let end = start;
+        let length = 0;
+
+        while (end < words.length - keepForRest) {
+          const extra = (end === start ? 0 : 1) + words[end].length;
+          if (length + extra > maxChars) break;
+          length += extra;
+          end++;
+          if (length >= target) break;
+        }
+
+        if (end === start) end = start + 1;
+        parts.push(words.slice(start, end).join(' '));
+        start = end;
+      }
+
+      parts.push(words.slice(start).join(' '));
+      return parts;
+    }
+
+    // Split one turn into cues, preferring sentence boundaries. Sentences that
+    // are too long for a single cue are split into evenly sized pieces so we
+    // do not end up with a cue containing a stray "me."
+    function buildChunks(text, maxChars) {
+      const sentences = text.match(/[^.!?]+[.!?]*\s*/g) || [text];
+      const chunks = [];
+      let current = '';
+
+      for (const rawSentence of sentences) {
+        const sentence = rawSentence.trim();
+        if (!sentence) continue;
+
+        if (sentence.length > maxChars) {
+          if (current) {
+            chunks.push(current);
+            current = '';
+          }
+          const parts = splitEvenly(sentence, maxChars);
+          const last = parts.pop();
+          chunks.push(...parts);
+          current = last || '';
+          continue;
+        }
+
+        if (!current) {
+          current = sentence;
+        } else if ((current.length + 1 + sentence.length) <= maxChars) {
+          current += ' ' + sentence;
+        } else {
+          chunks.push(current);
+          current = sentence;
+        }
+      }
+
+      if (current) chunks.push(current);
+      return chunks;
+    }
+
+    // Spread the cue timings across the turn window, proportional to length.
+    function timeCues(chunks, startMs, endMs) {
+      const ideal = chunks.map(chunk =>
+        Math.max(MIN_CUE_MS, Math.round(chunk.length * MS_PER_CHAR))
+      );
+      const totalIdeal = ideal.reduce((sum, ms) => sum + ms, 0);
+
+      let scale = 1;
+      if (endMs != null) {
+        const available = endMs - startMs;
+        // If the reading time does not fit before the next speaker starts,
+        // compress the cues rather than letting them run past it.
+        if (available > 0 && totalIdeal > available) {
+          scale = available / totalIdeal;
+        }
+      }
+
+      // Derive boundaries from the running total so rounding cannot make one
+      // cue overlap the next.
+      let elapsed = 0;
+      return chunks.map((chunk, index) => {
+        const from = startMs + Math.round(elapsed * scale);
+        elapsed += ideal[index];
+        const to = startMs + Math.round(elapsed * scale);
+        return { startMs: from, endMs: Math.max(from + 1, to), text: chunk };
+      });
+    }
+
+    // Keep every cue within two lines, splitting as evenly as the word
+    // boundaries allow.
+    function wrapTwoLines(text, maxLineChars) {
+      if (text.length <= maxLineChars) return text;
+
+      const words = text.split(' ');
+      if (words.length < 2) return text;
+
+      let bestIndex = 1;
+      let bestLongest = Infinity;
+
+      for (let i = 0; i < words.length - 1; i++) {
+        const first = words.slice(0, i + 1).join(' ');
+        const second = words.slice(i + 1).join(' ');
+        const longest = Math.max(first.length, second.length);
+        if (longest < bestLongest) {
+          bestLongest = longest;
+          bestIndex = i + 1;
+        }
+      }
+
+      return `${words.slice(0, bestIndex).join(' ')}\n${words.slice(bestIndex).join(' ')}`;
+    }
+
+    function buildCues(turns) {
+      const cues = [];
+
+      for (let i = 0; i < turns.length; i++) {
+        const turn = turns[i];
+        const prefix = turn.speaker ? `[${turn.speaker}] ` : '';
+        const textBudget = Math.max(24, MAX_CUE_CHARS - prefix.length);
+        const chunks = buildChunks(turn.text, textBudget);
+
+        if (!chunks.length) continue;
+
+        let endMs = turn.endMs;
+        if (endMs == null) {
+          const next = turns[i + 1];
+          endMs = next && next.startMs > turn.startMs ? next.startMs : null;
+        }
+
+        for (const cue of timeCues(chunks, turn.startMs, endMs)) {
+          const text =
+            (prefix + cue.text).length <= MAX_LINE_CHARS
+              ? prefix + cue.text
+              : prefix + wrapTwoLines(cue.text, MAX_LINE_CHARS);
+
+          cues.push({ startMs: cue.startMs, endMs: cue.endMs, text });
+        }
+      }
+
+      return cues;
+    }
+
+    function convertTxtToSrt(content) {
+      const cues = buildCues(parseTurns(content));
+
+      return cues
+        .map((cue, index) =>
+          `${index + 1}\n${msToSrt(cue.startMs)} --> ${msToSrt(cue.endMs)}\n${cue.text}\n`
+        )
         .join('\n');
     }
 
