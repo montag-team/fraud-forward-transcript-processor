@@ -354,77 +354,153 @@
       return turns;
     }
 
-    // Break one over-long sentence into evenly sized, word-aligned pieces.
-    function splitEvenly(text, maxChars) {
-      const partCount = Math.max(1, Math.ceil(text.length / maxChars));
-      if (partCount === 1) return [text];
+    // Punctuation that reads like a natural place to break a cue.
+    const SENTENCE_END_RE = /[.!?]+["'”’)\]]*$/;
+    const CLAUSE_END_RE = /[,;:—–]+["'”’)\]]*$/;
+    const ABBREVIATION_RE =
+      /(?:^|\s)(?:Mr|Mrs|Ms|Dr|Prof|St|Jr|Sr|vs|etc|e\.g|i\.e|a\.m|p\.m)\.$/i;
+    // Words that should not be left dangling at the end of a cue.
+    const TRAILING_STOP_WORD_RE =
+      /^(?:a|an|the|and|but|or|nor|so|yet|because|if|when|while|though|although|to|of|in|on|at|by|for|from|with|without|as|that|this|these|those|it|its|is|was|were|be|been|am|are|i|you|we|they|he|she|my|your|our|their|his|her)$/i;
+    // A cue shorter than this is merged into its neighbour when possible, so a
+    // turn does not end on a stray fragment such as "someone else."
+    const MIN_TAIL_CHARS = 36;
 
-      const words = text.split(/\s+/).filter(Boolean);
-      const parts = [];
+    function isSentenceEnd(word) {
+      return SENTENCE_END_RE.test(word) && !ABBREVIATION_RE.test(word);
+    }
+
+    function isClauseEnd(word) {
+      return CLAUSE_END_RE.test(word);
+    }
+
+    // Pick the word index where the current cue should end. Prefer the latest
+    // sentence boundary in the back half of the cue, then a clause boundary,
+    // and finally a plain word boundary that does not leave a word dangling.
+    function chooseBreak(words, start, end) {
+      const span = end - start;
+      const minBreak = start + Math.max(1, Math.ceil(span * 0.5));
+
+      if (!isSentenceEnd(words[end - 1])) {
+        for (let i = end - 1; i >= minBreak; i--) {
+          if (isSentenceEnd(words[i])) return i + 1;
+        }
+      }
+
+      if (!isClauseEnd(words[end - 1])) {
+        for (let i = end - 1; i >= minBreak; i--) {
+          if (isClauseEnd(words[i])) return i + 1;
+        }
+      }
+
+      let br = end;
+      const floor = start + Math.max(1, Math.ceil(span * 0.6));
+      while (br - 1 > floor && TRAILING_STOP_WORD_RE.test(words[br - 1])) br--;
+      return br;
+    }
+
+    // Fill cues up to the per-cue character budget (the first cue shares its
+    // space with the speaker label), breaking on the most natural boundary.
+    // `fitsCue` rejects boundaries whose two rendered lines would overflow.
+    function buildChunks(text, capForIndex, fitsCue) {
+      const words = text.match(/\S+/g) || [];
+      const chunks = [];
       let start = 0;
 
-      for (let p = 0; p < partCount - 1; p++) {
-        const remainingChars = words.slice(start).join(' ').length;
-        const partsLeft = partCount - p;
-        const target = remainingChars / partsLeft;
-        const keepForRest = partsLeft - 1;
-
+      while (start < words.length) {
+        const cap = capForIndex(chunks.length);
         let end = start;
         let length = 0;
 
-        while (end < words.length - keepForRest) {
+        while (end < words.length) {
           const extra = (end === start ? 0 : 1) + words[end].length;
-          if (length + extra > maxChars) break;
+          if (length + extra > cap) break;
           length += extra;
           end++;
-          if (length >= target) break;
         }
 
-        if (end === start) end = start + 1;
-        parts.push(words.slice(start, end).join(' '));
-        start = end;
-      }
-
-      parts.push(words.slice(start).join(' '));
-      return parts;
-    }
-
-    // Split one turn into cues, preferring sentence boundaries. Sentences that
-    // are too long for a single cue are split into evenly sized pieces so we
-    // do not end up with a cue containing a stray "me."
-    function buildChunks(text, maxChars) {
-      const sentences = text.match(/[^.!?]+[.!?]*\s*/g) || [text];
-      const chunks = [];
-      let current = '';
-
-      for (const rawSentence of sentences) {
-        const sentence = rawSentence.trim();
-        if (!sentence) continue;
-
-        if (sentence.length > maxChars) {
-          if (current) {
-            chunks.push(current);
-            current = '';
+        if (end >= words.length) {
+          let br = words.length;
+          while (
+            br > start + 1 &&
+            fitsCue &&
+            !fitsCue(words.slice(start, br).join(' '), chunks.length)
+          ) {
+            br--;
           }
-          const parts = splitEvenly(sentence, maxChars);
-          const last = parts.pop();
-          chunks.push(...parts);
-          current = last || '';
+          chunks.push(words.slice(start, br).join(' '));
+          if (br >= words.length) break;
+          start = br;
           continue;
         }
 
-        if (!current) {
-          current = sentence;
-        } else if ((current.length + 1 + sentence.length) <= maxChars) {
-          current += ' ' + sentence;
-        } else {
-          chunks.push(current);
-          current = sentence;
+        let br = chooseBreak(words, start, end);
+        if (br <= start) br = start + 1;
+
+        while (
+          br > start + 1 &&
+          fitsCue &&
+          !fitsCue(words.slice(start, br).join(' '), chunks.length)
+        ) {
+          br--;
         }
+
+        chunks.push(words.slice(start, br).join(' '));
+        start = br;
       }
 
-      if (current) chunks.push(current);
       return chunks;
+    }
+
+    // Remove an over-short final cue by merging it into its neighbour or by
+    // re-splitting the last two cues more evenly.
+    function rebalanceTail(chunks, capForIndex, fitsCue) {
+      while (chunks.length >= 2) {
+        const lastIndex = chunks.length - 1;
+        const last = chunks[lastIndex];
+        if (last.length >= MIN_TAIL_CHARS) break;
+        // A short cue that ends a sentence is a complete thought ("Wow."), not
+        // a fragment, so leave it alone instead of cutting the sentence before.
+        if (isSentenceEnd(last.split(' ').pop())) break;
+
+        const prevIndex = lastIndex - 1;
+        const prev = chunks[prevIndex];
+
+        const merged = `${prev} ${last}`;
+        if (
+          merged.length <= capForIndex(prevIndex) &&
+          (!fitsCue || fitsCue(merged, prevIndex))
+        ) {
+          chunks[prevIndex] = merged;
+          chunks.pop();
+          continue;
+        }
+
+        const words = merged.split(' ');
+        const prevCount = prev.split(' ').length;
+        let best = -1;
+        let bestDelta = Infinity;
+
+        for (let i = 1; i < words.length; i++) {
+          const first = words.slice(0, i).join(' ');
+          if (first.length > capForIndex(prevIndex)) break;
+          const second = words.slice(i).join(' ');
+          if (second.length > capForIndex(lastIndex)) continue;
+          if (fitsCue && !fitsCue(first, prevIndex)) continue;
+          if (fitsCue && !fitsCue(second, lastIndex)) continue;
+          const delta = Math.abs(first.length - second.length);
+          if (delta < bestDelta) {
+            bestDelta = delta;
+            best = i;
+          }
+        }
+
+        if (best < 0 || best === prevCount) break;
+
+        chunks[prevIndex] = words.slice(0, best).join(' ');
+        chunks[lastIndex] = words.slice(best).join(' ');
+        break;
+      }
     }
 
     // Spread the cue timings across the turn window, proportional to length.
@@ -455,26 +531,36 @@
       });
     }
 
-    // Keep every cue within two lines, splitting as evenly as the word
-    // boundaries allow.
-    function wrapTwoLines(text, maxLineChars) {
+    // Keep every cue within two lines, counting the speaker label against the
+    // first line and avoiding a single orphan word on the second line.
+    function wrapTwoLines(text, maxLineChars, minBreakWords = 1) {
       if (text.length <= maxLineChars) return text;
 
       const words = text.split(' ');
       if (words.length < 2) return text;
 
-      let bestIndex = 1;
-      let bestLongest = Infinity;
+      let bestIndex = -1;
+      let bestScore = Infinity;
 
-      for (let i = 0; i < words.length - 1; i++) {
-        const first = words.slice(0, i + 1).join(' ');
-        const second = words.slice(i + 1).join(' ');
-        const longest = Math.max(first.length, second.length);
-        if (longest < bestLongest) {
-          bestLongest = longest;
-          bestIndex = i + 1;
+      for (let i = Math.max(1, minBreakWords); i < words.length; i++) {
+        const first = words.slice(0, i).join(' ');
+        if (first.length > maxLineChars) break;
+
+        const second = words.slice(i).join(' ');
+        let score = Math.max(first.length, second.length);
+        if (second.length > maxLineChars) score += 1000;
+        if (isSentenceEnd(words[i - 1])) score -= 10;
+        else if (isClauseEnd(words[i - 1])) score -= 5;
+        if (words.length - i === 1) score += 10;
+        if (/^["'”’)\]]+$/.test(words[i])) score += 10;
+
+        if (score < bestScore) {
+          bestScore = score;
+          bestIndex = i;
         }
       }
+
+      if (bestIndex < 0) return text;
 
       return `${words.slice(0, bestIndex).join(' ')}\n${words.slice(bestIndex).join(' ')}`;
     }
@@ -485,10 +571,24 @@
       for (let i = 0; i < turns.length; i++) {
         const turn = turns[i];
         const prefix = turn.speaker ? `[${turn.speaker}] ` : '';
-        const textBudget = Math.max(24, MAX_CUE_CHARS - prefix.length);
-        const chunks = buildChunks(turn.text, textBudget);
+        // Only the first cue of a turn carries the speaker label. Repeating it
+        // on every cue burns a fifth of the line and fragments the dialogue.
+        const capForIndex = (index) =>
+          index === 0
+            ? Math.max(24, MAX_CUE_CHARS - prefix.length)
+            : MAX_CUE_CHARS;
+        const prefixWords = prefix ? prefix.trim().split(' ').length : 0;
+        const minBreakFor = (index) =>
+          index === 0 && prefixWords ? prefixWords + 1 : 1;
+        const fitsCue = (text, index) => {
+          const full = `${index === 0 ? prefix : ''}${text}`;
+          const lines = wrapTwoLines(full, MAX_LINE_CHARS, minBreakFor(index)).split('\n');
+          return lines.every((line) => line.length <= MAX_LINE_CHARS);
+        };
 
+        const chunks = buildChunks(turn.text, capForIndex, fitsCue);
         if (!chunks.length) continue;
+        rebalanceTail(chunks, capForIndex, fitsCue);
 
         let endMs = turn.endMs;
         if (endMs == null) {
@@ -496,14 +596,14 @@
           endMs = next && next.startMs > turn.startMs ? next.startMs : null;
         }
 
-        for (const cue of timeCues(chunks, turn.startMs, endMs)) {
-          const text =
-            (prefix + cue.text).length <= MAX_LINE_CHARS
-              ? prefix + cue.text
-              : prefix + wrapTwoLines(cue.text, MAX_LINE_CHARS);
-
-          cues.push({ startMs: cue.startMs, endMs: cue.endMs, text });
-        }
+        timeCues(chunks, turn.startMs, endMs).forEach((cue, index) => {
+          const text = `${index === 0 ? prefix : ''}${cue.text}`;
+          cues.push({
+            startMs: cue.startMs,
+            endMs: cue.endMs,
+            text: wrapTwoLines(text, MAX_LINE_CHARS, minBreakFor(index)),
+          });
+        });
       }
 
       return cues;

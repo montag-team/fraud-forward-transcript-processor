@@ -45,17 +45,23 @@ Dialogue text here
 
 ## Output format
 
-Each speaker turn is split into subtitle-sized cues (at most two lines per cue,
-about 15 characters per second of reading time) and spread across the gap until
-the next speaker's timestamp:
+Each speaker turn is split into subtitle-sized cues (at most two 42-character
+lines per cue, about 15 characters per second of reading time) and spread across
+the gap until the next speaker's timestamp. The speaker name is written once, on
+the first cue of the turn, so continuation cues stay focused on the dialogue:
 
 ```
 1
-00:00:00,000 --> 00:00:03,867
+00:00:00,000 --> 00:00:03,000
 [Jaanus Uudmäe] I think the fraud rate was
-like 5% of the overall revenue.
+like 5% of the overall revenue. That
 
 2
+00:00:03,000 --> 00:00:05,000
+surprised me, because most processors
+report a much lower number.
+
+3
 00:00:05,000 --> 00:00:06,000
 [Chen Zamir] Wow.
 ```
@@ -67,5 +73,5 @@ like 5% of the overall revenue.
 - Recognizes accented and bracketed speaker names (`Jaanus Uudmäe`, `[Ad Break`)
 - Ignores a UTF-8 BOM so the first speaker line is not dropped
 - Splits long turns into readable cues instead of one giant entry
-- Includes speaker names in square brackets before each cue
+- Includes the speaker name in square brackets on the first cue of each turn
 - Removes line numbers, separators, and other formatting artifacts
