@@ -14,7 +14,8 @@ Open `index.html` in any browser — no install or server needed.
 
 The converter understands the one-line-per-turn transcripts, where a speaker
 line can be followed by any number of continuation lines belonging to the same
-speaker:
+speaker. A blank line starts a new paragraph within that turn, and each
+paragraph becomes its own cue:
 
 ```
 Jaanus Uudmäe (0:00): I think the fraud rate was like 5% of the overall revenue.
@@ -45,26 +46,26 @@ Dialogue text here
 
 ## Output format
 
-Each speaker turn is split into subtitle-sized cues (at most two 42-character
-lines per cue, about 15 characters per second of reading time) and spread across
-the gap until the next speaker's timestamp. The speaker name is written once, on
-the first cue of the turn, so continuation cues stay focused on the dialogue:
+Each blank-line-separated paragraph becomes one subtitle cue, wrapped at 42
+characters per line, and cues are spread across the gap until the next speaker's
+timestamp. The speaker name is written once, on the first cue of the turn:
 
 ```
 1
-00:00:00,000 --> 00:00:03,000
+00:00:00,000 --> 00:00:05,000
 [Jaanus Uudmäe] I think the fraud rate was
 like 5% of the overall revenue. That
-
-2
-00:00:03,000 --> 00:00:05,000
 surprised me, because most processors
 report a much lower number.
 
-3
+2
 00:00:05,000 --> 00:00:06,000
 [Chen Zamir] Wow.
 ```
+
+Turns made of several paragraphs produce one cue per paragraph, and a paragraph
+that has several sentences stays together instead of being split into
+sentence-sized entries.
 
 ## Features
 
@@ -72,6 +73,7 @@ report a much lower number.
 - Automatically converts timestamps to SRT format (`hh:mm:ss,ms`)
 - Recognizes accented and bracketed speaker names (`Jaanus Uudmäe`, `[Ad Break`)
 - Ignores a UTF-8 BOM so the first speaker line is not dropped
-- Splits long turns into readable cues instead of one giant entry
+- Keeps each paragraph as one cue instead of splitting it into sentences
+- Wraps cues at 42 characters per line
 - Includes the speaker name in square brackets on the first cue of each turn
 - Removes line numbers, separators, and other formatting artifacts
