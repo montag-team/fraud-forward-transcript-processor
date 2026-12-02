@@ -48,17 +48,21 @@ Dialogue text here
 
 Each blank-line-separated paragraph becomes one subtitle cue, wrapped at 42
 characters per line, and cues are spread across the gap until the next speaker's
-timestamp. The speaker name is written once, on the first cue of the turn:
+timestamp. The speaker name is included in square brackets at the start of every
+cue:
 
 ```
 1
-00:00:00,000 --> 00:00:05,000
+00:00:00,000 --> 00:00:03,000
 [Jaanus Uudmäe] I think the fraud rate was
-like 5% of the overall revenue. That
-surprised me, because most processors
-report a much lower number.
+like 5% of the overall revenue.
 
 2
+00:00:03,000 --> 00:00:05,000
+[Jaanus Uudmäe] That surprised me, because
+most processors report a much lower rate.
+
+3
 00:00:05,000 --> 00:00:06,000
 [Chen Zamir] Wow.
 ```
@@ -75,5 +79,5 @@ sentence-sized entries.
 - Ignores a UTF-8 BOM so the first speaker line is not dropped
 - Keeps each paragraph as one cue instead of splitting it into sentences
 - Wraps cues at 42 characters per line
-- Includes the speaker name in square brackets on the first cue of each turn
+- Includes the speaker name in square brackets at the start of every cue
 - Removes line numbers, separators, and other formatting artifacts

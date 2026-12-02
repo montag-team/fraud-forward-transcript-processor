@@ -447,8 +447,9 @@
     }
 
     // One cue per transcript paragraph, so a paragraph is never broken into
-    // sentence-sized entries. The turn is timed as a whole and its paragraphs
-    // share that window proportionally to their length.
+    // sentence-sized entries. Every cue carries the speaker label. The turn is
+    // timed as a whole and its paragraphs share that window proportionally to
+    // their length.
     function buildCues(turns) {
       const cues = [];
 
@@ -464,8 +465,8 @@
           endMs = next && next.startMs > turn.startMs ? next.startMs : null;
         }
 
-        timeCues(paragraphs, turn.startMs, endMs).forEach((cue, index) => {
-          const text = `${index === 0 ? prefix : ''}${cue.text}`;
+        timeCues(paragraphs, turn.startMs, endMs).forEach((cue) => {
+          const text = `${prefix}${cue.text}`;
           cues.push({
             startMs: cue.startMs,
             endMs: cue.endMs,
